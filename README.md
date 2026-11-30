@@ -18,6 +18,42 @@ xcodebuild -project DomainGuard.xcodeproj -scheme DomainGuard -destination 'gene
 
 Готовый проект входит в каталог. Если потребуется пересоздать его из `project.yml`, выполните `xcodegen generate`.
 
+## Установочный образ вне App Store
+
+Откройте DMG, перетащите **DomainGuard.app** на ярлык **Applications**, затем запустите установленное приложение и примените профиль. При обновлении сначала выйдите из старого DomainGuard через меню щита. macOS может запросить одобрение расширения при первом запуске или замене сборки.
+
+Для локальной проверки соберите проект с привычной подписью Apple Development. Из каталога проекта выполните:
+
+```sh
+xcodebuild -project DomainGuard.xcodeproj -scheme DomainGuard -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath "$PWD/build" build
+./distribution/package-dmg.sh --local "$PWD/build/Build/Products/Debug/DomainGuard.app"
+```
+
+Локальный образ с суффиксом `-local.dmg` предназначен для проверки на Mac, который допускает запуск этой developer-сборки. Готовые образы появляются в `build/distribution`.
+
+Для распространения понадобятся сертификат **Developer ID Application** с закрытым ключом, отдельный **Developer ID provisioning profile** для каждого из двух идентификаторов и профиль учётных данных `notarytool` в Связке ключей. У обоих идентификаторов должна быть включена возможность Network Extension для Developer ID, а у приложения также System Extension. Профили должны разрешать entitlements, указанные в `App.entitlements` и `Filter.entitlements`. Подробности описаны в [документации Apple по Network Extension](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.networking.networkextension) и [документации по нотарификации](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+
+Установите оба provisioning profile в Xcode. Подставьте значения `APP_PROFILE`, `FILTER_PROFILE`, `TEAM_ID`, `DEVELOPER_ID_APPLICATION` и `NOTARY_PROFILE` из вашей команды и Связки ключей. `APP_PROFILE` и `FILTER_PROFILE` — имена установленных профилей. `DEVELOPER_ID_APPLICATION` — полное имя сертификата, показанное в `security find-identity -v -p codesigning`.
+
+```sh
+xcodebuild -project DomainGuard.xcodeproj -scheme DomainGuard -configuration Release \
+  -destination 'generic/platform=macOS' -derivedDataPath "$PWD/build/Release" \
+  ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$DEVELOPER_ID_APPLICATION" \
+  DEVELOPMENT_TEAM="$TEAM_ID" ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp \
+  DOMAIN_GUARD_FILTER_ENTITLEMENT=content-filter-provider-systemextension \
+  DOMAIN_GUARD_APP_PROFILE="$APP_PROFILE" DOMAIN_GUARD_FILTER_PROFILE="$FILTER_PROFILE" build
+./distribution/package-dmg.sh --release "$PWD/build/Release/Build/Products/Release/DomainGuard.app" \
+  "$DEVELOPER_ID_APPLICATION" "$NOTARY_PROFILE"
+```
+
+Скрипт проверяет подписи приложения и расширения, формирует и подписывает DMG, отправляет его в Apple и прикрепляет билет нотарификации. Перед распространением проверьте установку и удаление на отдельном Mac.
+
+### Удаление
+
+Запустите **Uninstall-DomainGuard.command** с открытого образа. Если DomainGuard уже работает, выберите **Удалить DomainGuard…** в меню щита. Эта же команда доступна без образа. Подтвердите удаление в приложении. DomainGuard снимает активный профиль, удаляет свою конфигурацию фильтра и запрашивает у macOS снятие расширения. После подтверждения приложение перемещается в Корзину. Профили и журнал сохраняются для повторной установки. Если macOS отложила снятие расширения до перезагрузки, приложение сообщит об этом.
+
 ## Приложения, профили и журнал
 
 - В разделе **Приложения** создавайте списки доменов. Вводите по одному правилу на строку и используйте Punycode для международных имён. Шаблон `*.example.com` совпадает с поддоменами любой глубины. Для `example.com` нужна отдельная строка. Шаблоны работают, когда macOS передаёт имя хоста. Для сопоставления по IP укажите точные имена.

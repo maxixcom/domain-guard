@@ -23,6 +23,8 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
     private var activationRequest: OSSystemExtensionRequest?
     private var propertiesRequest: OSSystemExtensionRequest?
     private var activationMonitor: Task<Void, Never>?
+    private var deactivating = false
+    private var removalNeedsRestart = false
     private var operationRevision = UUID()
     private static let catalogKey = "DomainGuard.catalog"
     private static let filterHistoryKey = "DomainGuard.filterHistory"
@@ -206,6 +208,24 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
         }
     }
 
+    func prepareToUninstall() async -> Bool? {
+        removalNeedsRestart = false
+        let prepared = await perform {
+            self.message = "Удаление сетевого фильтра…"
+            try await self.removeActiveProfile()
+            if self.ownsConfiguration {
+                try await self.manager.removeFromPreferences()
+                self.enabled = false
+                self.updateStatus(nil)
+            }
+            let request = OSSystemExtensionRequest.deactivationRequest(
+                forExtensionWithIdentifier: ServiceIdentity.provider, queue: .main
+            )
+            try await self.submitExtensionRequest(request, deactivating: true)
+        }
+        return prepared ? removalNeedsRestart : nil
+    }
+
     private func removeActiveProfile(matching id: UUID? = nil) async throws {
         guard let active = try await readFilterStatus()?.profile, id == nil || active.id == id else { return }
         let updated = try await FilterClient.request(.clearProfile)
@@ -377,9 +397,16 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
     }
 
     private func activateExtension() async throws {
+        let request = OSSystemExtensionRequest.activationRequest(
+            forExtensionWithIdentifier: ServiceIdentity.provider, queue: .main
+        )
+        try await submitExtensionRequest(request, deactivating: false)
+    }
+
+    private func submitExtensionRequest(_ request: OSSystemExtensionRequest, deactivating: Bool) async throws {
         try await withCheckedThrowingContinuation { continuation in
             activation = continuation
-            let request = OSSystemExtensionRequest.activationRequest(forExtensionWithIdentifier: ServiceIdentity.provider, queue: .main)
+            self.deactivating = deactivating
             activationRequest = request
             request.delegate = self
             OSSystemExtensionManager.shared.submitRequest(request)
@@ -389,15 +416,16 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
                     do { try await Task.sleep(for: .seconds(2)) }
                     catch { return }
                     guard let self, self.activationRequest === request else { return }
-                    guard self.propertiesRequest == nil else { continue }
+                    guard !deactivating, self.propertiesRequest == nil else { continue }
                     let query = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: ServiceIdentity.provider, queue: .main)
                     self.propertiesRequest = query
                     query.delegate = self
                     OSSystemExtensionManager.shared.submitRequest(query)
                 }
-                self?.finishActivation(.failure(GuardError(
-                    "macOS не подтвердила активацию вовремя. Проверьте Сетевые расширения и ещё раз нажмите «Применить профиль»."
-                )))
+                let message = deactivating
+                    ? "macOS не подтвердила удаление расширения. Повторите удаление."
+                    : "macOS не подтвердила активацию вовремя. Проверьте Сетевые расширения и ещё раз нажмите «Применить профиль»."
+                self?.finishActivation(.failure(GuardError(message)))
             }
         }
     }
@@ -434,7 +462,10 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
     nonisolated func request(_ request: OSSystemExtensionRequest, didFinishWithResult result: OSSystemExtensionRequest.Result) {
         Task { @MainActor in
             guard self.activationRequest === request else { return }
-            if result == .completed {
+            if self.deactivating {
+                self.removalNeedsRestart = result != .completed
+                self.finishActivation(.success(()))
+            } else if result == .completed {
                 self.finishActivation(.success(()))
             } else {
                 self.finishActivation(.failure(GuardError("macOS запланировала активацию расширения после перезагрузки.")))
@@ -447,7 +478,13 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
             if self.propertiesRequest === request {
                 self.propertiesRequest = nil
             } else if self.activationRequest === request {
-                self.finishActivation(.failure(error))
+                let reported = error as NSError
+                if self.deactivating, reported.domain == OSSystemExtensionErrorDomain,
+                   reported.code == OSSystemExtensionError.Code.extensionNotFound.rawValue {
+                    self.finishActivation(.success(()))
+                } else {
+                    self.finishActivation(.failure(error))
+                }
             }
         }
     }

@@ -14,7 +14,7 @@ struct DomainGuardApp: App {
         .defaultSize(width: 860, height: 680)
 
         MenuBarExtra {
-            StatusMenu(model: lifecycle.model)
+            StatusMenu(model: lifecycle.model, uninstall: lifecycle.uninstall)
         } label: {
             MenuBarIcon(model: lifecycle.model)
         }
@@ -24,10 +24,18 @@ struct DomainGuardApp: App {
 @MainActor
 private final class DomainGuardLifecycle: NSObject, NSApplicationDelegate {
     let model = ProfilesModel()
+    private var uninstalling = false
+    private var readyToExit = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--uninstall") { uninstall() }
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if readyToExit { return .terminateNow }
+        if uninstalling { return .terminateCancel }
         guard !model.busy else { return .terminateCancel }
         Task {
             let stopped = await model.prepareToQuit()
@@ -47,6 +55,52 @@ private final class DomainGuardLifecycle: NSObject, NSApplicationDelegate {
             }
         }
         return .terminateLater
+    }
+
+    func uninstall() {
+        guard !uninstalling, !model.busy else { return }
+        let app = Bundle.main.bundleURL.standardizedFileURL
+        guard app.path == "/Applications/DomainGuard.app" else {
+            showUninstallMessage("Откройте установленный DomainGuard", "Удаление запускается из /Applications/DomainGuard.app.")
+            return
+        }
+        uninstalling = true
+        Task {
+            defer { uninstalling = false }
+            let alert = NSAlert()
+            alert.messageText = "Удалить DomainGuard?"
+            alert.informativeText = "Сетевой фильтр и системное расширение будут отключены, а приложение перемещено в Корзину. Сохранённые профили и журнал останутся на Mac."
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "Отмена")
+            alert.addButton(withTitle: "Удалить")
+            NSApp.activate()
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+            guard let restart = await model.prepareToUninstall() else {
+                showUninstallMessage("Удаление не завершено", model.message)
+                return
+            }
+            do {
+                try FileManager.default.trashItem(at: app, resultingItemURL: nil)
+            } catch {
+                showUninstallMessage("Фильтр отключён", "Переместите DomainGuard.app в Корзину через Finder. \(error.localizedDescription)")
+                NSWorkspace.shared.activateFileViewerSelecting([app])
+                return
+            }
+            if restart {
+                showUninstallMessage("DomainGuard удалён", "macOS завершит удаление расширения при следующей перезагрузке.")
+            }
+            readyToExit = true
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func showUninstallMessage(_ title: String, _ detail: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: "OK")
+        NSApp.activate()
+        alert.runModal()
     }
 }
 
@@ -103,6 +157,7 @@ private struct MenuBarIcon: View {
 private struct StatusMenu: View {
     @Environment(\.openWindow) private var openWindow
     @ObservedObject var model: ProfilesModel
+    let uninstall: () -> Void
 
     var body: some View {
         Text(model.status?.profile?.name ?? "Нет активного профиля")
@@ -134,6 +189,8 @@ private struct StatusMenu: View {
             NSApp.activate()
         }
         Button("Выйти из DomainGuard") { NSApp.terminate(nil) }
+            .disabled(model.busy)
+        Button("Удалить DomainGuard…", action: uninstall)
             .disabled(model.busy)
     }
 }
