@@ -1,0 +1,453 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		24271D32E4BC776AD20A03AD /* FilterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F863A4860A945D0053DEE5F /* FilterEngine.swift */; };
+		465952BAEF23E9A8E356A3FC /* FlowFilterProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 626E6B0971ED3194CE42B55E /* FlowFilterProvider.swift */; };
+		51A9C3019F158C52EFD92E1B /* FilterClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B39DD741CEE620EA95BEBB4 /* FilterClient.swift */; };
+		60847DA8EB659C3D183328EC /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBD817150DFF71E88B5E66D1 /* Profile.swift */; };
+		70D0F6D6D8DE6986AACE4620 /* com.posiflora.DomainGuard.Filter.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = DDEC11537A9843B80D894B97 /* com.posiflora.DomainGuard.Filter.systemextension */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		75F48B896A6260CCE623D796 /* ProfilesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01FF9F4276F2EA3A831B179C /* ProfilesModel.swift */; };
+		963608B4B8E0C919B8AE71CC /* ExitProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = B36A3EF05ED9C71BB9692A5C /* ExitProbe.swift */; };
+		AFC0CB04C55E583DAA92ABE6 /* IPAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 807E40DB6732C7E4317C2D9B /* IPAddress.swift */; };
+		B7BCE9F97E2C00C9CC4DEC7E /* DomainGuardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137879160ED6A1A235210FB9 /* DomainGuardApp.swift */; };
+		CA077163B45D5F3E5D8CDF19 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3F820B6D4596FB5B8CF038 /* main.swift */; };
+		FF6812C7046B4B78AE882DC8 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBD817150DFF71E88B5E66D1 /* Profile.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		FC787C9FCD517DD7849C9C55 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0FE1CA430A27CCAACA863174 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 978D6239FBB00ACD10972620;
+			remoteInfo = com.posiflora.DomainGuard.Filter;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B2ECA7E4E14893D2A243A4B4 /* Embed System Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(SYSTEM_EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				70D0F6D6D8DE6986AACE4620 /* com.posiflora.DomainGuard.Filter.systemextension in Embed System Extensions */,
+			);
+			name = "Embed System Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		01FF9F4276F2EA3A831B179C /* ProfilesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfilesModel.swift; sourceTree = "<group>"; };
+		137879160ED6A1A235210FB9 /* DomainGuardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainGuardApp.swift; sourceTree = "<group>"; };
+		1B39DD741CEE620EA95BEBB4 /* FilterClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterClient.swift; sourceTree = "<group>"; };
+		626E6B0971ED3194CE42B55E /* FlowFilterProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowFilterProvider.swift; sourceTree = "<group>"; };
+		807E40DB6732C7E4317C2D9B /* IPAddress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPAddress.swift; sourceTree = "<group>"; };
+		9F863A4860A945D0053DEE5F /* FilterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterEngine.swift; sourceTree = "<group>"; };
+		B198E3F53BEDA24F5F986CAF /* DomainGuard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DomainGuard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B36A3EF05ED9C71BB9692A5C /* ExitProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExitProbe.swift; sourceTree = "<group>"; };
+		CE3F820B6D4596FB5B8CF038 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		DDEC11537A9843B80D894B97 /* com.posiflora.DomainGuard.Filter.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = com.posiflora.DomainGuard.Filter.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
+		EBD817150DFF71E88B5E66D1 /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1E7B35BEE3612185A0FA3325 = {
+			isa = PBXGroup;
+			children = (
+				28E74CA4758CC7D25BA6FA32 /* App */,
+				FDF334DE52E123EB0D15524D /* Filter */,
+				A5481E1CC867EF04E125C092 /* Shared */,
+				28D344F20F8CDF9D5A0D6D65 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		28D344F20F8CDF9D5A0D6D65 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DDEC11537A9843B80D894B97 /* com.posiflora.DomainGuard.Filter.systemextension */,
+				B198E3F53BEDA24F5F986CAF /* DomainGuard.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		28E74CA4758CC7D25BA6FA32 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				137879160ED6A1A235210FB9 /* DomainGuardApp.swift */,
+				1B39DD741CEE620EA95BEBB4 /* FilterClient.swift */,
+				01FF9F4276F2EA3A831B179C /* ProfilesModel.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		A5481E1CC867EF04E125C092 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				EBD817150DFF71E88B5E66D1 /* Profile.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		FDF334DE52E123EB0D15524D /* Filter */ = {
+			isa = PBXGroup;
+			children = (
+				B36A3EF05ED9C71BB9692A5C /* ExitProbe.swift */,
+				9F863A4860A945D0053DEE5F /* FilterEngine.swift */,
+				CE3F820B6D4596FB5B8CF038 /* main.swift */,
+				626E6B0971ED3194CE42B55E /* FlowFilterProvider.swift */,
+				807E40DB6732C7E4317C2D9B /* IPAddress.swift */,
+			);
+			path = Filter;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6888D11873AD3B203D93DD23 /* DomainGuard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7225FBA190D5AB921CA159FE /* Build configuration list for PBXNativeTarget "DomainGuard" */;
+			buildPhases = (
+				2FED86C6341D74CCD1DE9A90 /* Sources */,
+				B2ECA7E4E14893D2A243A4B4 /* Embed System Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A8FFCC9BE2DD6A14C2772B20 /* PBXTargetDependency */,
+			);
+			name = DomainGuard;
+			packageProductDependencies = (
+			);
+			productName = DomainGuard;
+			productReference = B198E3F53BEDA24F5F986CAF /* DomainGuard.app */;
+			productType = "com.apple.product-type.application";
+		};
+		978D6239FBB00ACD10972620 /* com.posiflora.DomainGuard.Filter */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EB365AFB6B48ECC2E2C669C9 /* Build configuration list for PBXNativeTarget "com.posiflora.DomainGuard.Filter" */;
+			buildPhases = (
+				C035C101B7A43D8DECC3BE26 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = com.posiflora.DomainGuard.Filter;
+			packageProductDependencies = (
+			);
+			productName = com.posiflora.DomainGuard.Filter;
+			productReference = DDEC11537A9843B80D894B97 /* com.posiflora.DomainGuard.Filter.systemextension */;
+			productType = "com.apple.product-type.system-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0FE1CA430A27CCAACA863174 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					6888D11873AD3B203D93DD23 = {
+						ProvisioningStyle = Automatic;
+					};
+					978D6239FBB00ACD10972620 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = D9DD03A08320FAF15B78F9FC /* Build configuration list for PBXProject "DomainGuard" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1E7B35BEE3612185A0FA3325;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 28D344F20F8CDF9D5A0D6D65 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6888D11873AD3B203D93DD23 /* DomainGuard */,
+				978D6239FBB00ACD10972620 /* com.posiflora.DomainGuard.Filter */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2FED86C6341D74CCD1DE9A90 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7BCE9F97E2C00C9CC4DEC7E /* DomainGuardApp.swift in Sources */,
+				51A9C3019F158C52EFD92E1B /* FilterClient.swift in Sources */,
+				60847DA8EB659C3D183328EC /* Profile.swift in Sources */,
+				75F48B896A6260CCE623D796 /* ProfilesModel.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C035C101B7A43D8DECC3BE26 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				963608B4B8E0C919B8AE71CC /* ExitProbe.swift in Sources */,
+				24271D32E4BC776AD20A03AD /* FilterEngine.swift in Sources */,
+				465952BAEF23E9A8E356A3FC /* FlowFilterProvider.swift in Sources */,
+				AFC0CB04C55E583DAA92ABE6 /* IPAddress.swift in Sources */,
+				FF6812C7046B4B78AE882DC8 /* Profile.swift in Sources */,
+				CA077163B45D5F3E5D8CDF19 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A8FFCC9BE2DD6A14C2772B20 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 978D6239FBB00ACD10972620 /* com.posiflora.DomainGuard.Filter */;
+			targetProxy = FC787C9FCD517DD7849C9C55 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		18777D6C7EE3EA1E2BEF69CE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 8QX9U53827;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.posiflora.DomainGuard;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		4502CEF76717667BFE4F1105 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Filter.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 8QX9U53827;
+				INFOPLIST_FILE = Filter.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.posiflora.DomainGuard.Filter;
+				PRODUCT_MODULE_NAME = DomainGuardFilter;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		46854374CF266680B6EBAE90 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 7;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DOMAIN_GUARD_FILTER_ENTITLEMENT = "content-filter-provider";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		756DFA0BEF8C6B4607978CC8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 8QX9U53827;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.posiflora.DomainGuard;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		C231ED7CE085B3B3FF9184C9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Filter.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 8QX9U53827;
+				INFOPLIST_FILE = Filter.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.posiflora.DomainGuard.Filter;
+				PRODUCT_MODULE_NAME = DomainGuardFilter;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		DA98EA68DA9A8B3D60086B41 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 7;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DOMAIN_GUARD_FILTER_ENTITLEMENT = "content-filter-provider";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7225FBA190D5AB921CA159FE /* Build configuration list for PBXNativeTarget "DomainGuard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				756DFA0BEF8C6B4607978CC8 /* Debug */,
+				18777D6C7EE3EA1E2BEF69CE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D9DD03A08320FAF15B78F9FC /* Build configuration list for PBXProject "DomainGuard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA98EA68DA9A8B3D60086B41 /* Debug */,
+				46854374CF266680B6EBAE90 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EB365AFB6B48ECC2E2C669C9 /* Build configuration list for PBXNativeTarget "com.posiflora.DomainGuard.Filter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4502CEF76717667BFE4F1105 /* Debug */,
+				C231ED7CE085B3B3FF9184C9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 0FE1CA430A27CCAACA863174 /* Project object */;
+}

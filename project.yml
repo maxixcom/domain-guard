@@ -1,0 +1,40 @@
+name: DomainGuard
+options:
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "7"
+    CODE_SIGN_STYLE: Automatic
+    DOMAIN_GUARD_FILTER_ENTITLEMENT: content-filter-provider
+targets:
+  DomainGuard:
+    type: application
+    platform: macOS
+    sources: [App, Shared]
+    dependencies:
+      - target: com.posiflora.DomainGuard.Filter
+        embed: true
+        codeSign: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.posiflora.DomainGuard
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: App.entitlements
+  com.posiflora.DomainGuard.Filter:
+    type: system-extension
+    platform: macOS
+    sources: [Filter, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.posiflora.DomainGuard.Filter
+        PRODUCT_MODULE_NAME: DomainGuardFilter
+        INFOPLIST_FILE: Filter.plist
+        CODE_SIGN_ENTITLEMENTS: Filter.entitlements
+schemes:
+  DomainGuard:
+    build:
+      targets:
+        DomainGuard: all
