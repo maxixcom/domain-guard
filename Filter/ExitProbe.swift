@@ -76,10 +76,10 @@ final class ExitProbe {
               let remote = IPAddress(NWEndpoint.Host(String(fields[2]))),
               let observed = IPAddress(NWEndpoint.Host(info.ip)),
               observed.isIPv4 == local.isIPv4, remote.isIPv4 == local.isIPv4,
-              info.country.utf8.count == 2, Locale.Region.isoRegions.contains(Locale.Region(info.country)) else {
+              let country = CountryCode.normalized(info.country) else {
             throw GuardError("IPinfo вернул некорректную страну или IP.")
         }
-        return (info, local, remote)
+        return (IPInfo(country: country, ip: info.ip), local, remote)
     }
 
     private func validate(_ data: Data, exitStatus: Int32) throws -> IPInfo {

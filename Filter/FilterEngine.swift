@@ -15,6 +15,10 @@ private struct Route: Hashable {
 }
 
 private struct Check {
+    static let validFor: TimeInterval = 90
+    static let refreshAhead: TimeInterval = 5
+    static let recentTraffic: TimeInterval = 30
+
     var lastSeen: TimeInterval
     var nextAttempt: TimeInterval = 0
     var expires: TimeInterval = 0
@@ -29,7 +33,7 @@ struct IPInfoProbeBudget {
 
     mutating func nextAllowed(at now: TimeInterval) -> TimeInterval {
         starts.removeAll { now - $0 >= 900 }
-        let nextSlot = starts.count >= 16 ? starts[0] + 900 : now
+        let nextSlot = starts.count >= 24 ? starts[0] + 900 : now
         let spaced = starts.last.map { $0 + 2 } ?? now
         return max(nextSlot, spaced, retryAfter)
     }
@@ -53,7 +57,7 @@ final class FilterEngine {
     private var policy: SavedPolicy?
     private var destinations = Set<IPAddress>()
     private var checks = [Route: Check]()
-    private var lastCheck: IPInfoCheck?
+    private var history: [IPInfoCheck] = []
     private var routeIssue: String?
     private var inferredRoutes: [IPAddress: (route: Route?, time: TimeInterval)] = [:]
     private var lastDNSRefresh: TimeInterval = 0
@@ -69,6 +73,10 @@ final class FilterEngine {
         policyURL.deletingLastPathComponent().appendingPathComponent("last-ipinfo-check.json")
     }
 
+    private var historyURL: URL {
+        policyURL.deletingLastPathComponent().appendingPathComponent("ipinfo-history.json")
+    }
+
     private init() {
         if let data = try? Data(contentsOf: policyURL),
            let stored = try? JSONDecoder().decode(SavedPolicy.self, from: data),
@@ -76,8 +84,12 @@ final class FilterEngine {
             policy = stored
             destinations = Set(stored.addresses.values.flatMap { $0 })
         }
-        if let data = try? Data(contentsOf: lastCheckURL) {
-            lastCheck = try? JSONDecoder().decode(IPInfoCheck.self, from: data)
+        if let data = try? Data(contentsOf: historyURL),
+           let stored = try? JSONDecoder().decode([IPInfoCheck].self, from: data) {
+            history = Array(stored.suffix(IPInfoCheck.historyLimit))
+        } else if let data = try? Data(contentsOf: lastCheckURL),
+                  let legacy = try? JSONDecoder().decode(IPInfoCheck.self, from: data) {
+            history = [legacy]
         }
     }
 
@@ -120,10 +132,9 @@ final class FilterEngine {
     private func matches(host: String?, destination: IPAddress?) -> Bool {
         guard let policy else { return false }
         if let host {
-            let name = host.lowercased()
-            let normalized = name.hasSuffix(".") ? String(name.dropLast()) : name
+            let normalized = DomainRules.normalized(host)
             guard normalized != "ipinfo.io", normalized != "v6.ipinfo.io" else { return false }
-            return policy.profile.domains.contains(normalized)
+            return policy.profile.domains.contains { DomainRules.matches(host: normalized, rule: $0) }
         }
         return destination.map(destinations.contains) ?? false
     }
@@ -157,7 +168,7 @@ final class FilterEngine {
             let waiting = scheduleProbe(route, check: &check, now: now)
             checks[route] = check
             if check.expires > now {
-                return check.info?.country == policy.profile.country ? .allow : .drop
+                return check.info.map { policy.profile.countries.contains($0.country) } == true ? .allow : .drop
             }
             return waiting ? .wait : .drop
         }
@@ -183,15 +194,16 @@ final class FilterEngine {
     func apply(_ data: Data, reply: @escaping (Data?, String?) -> Void) {
         dnsQueue.async {
             do {
-                guard data.count <= 24_576 else { throw GuardError("Профиль слишком большой.") }
+                guard data.count <= 81_920 else { throw GuardError("Профиль слишком большой.") }
                 let profile = try JSONDecoder().decode(Profile.self, from: data).validated()
                 let previous = self.lock.withLock { self.policy?.addresses ?? [:] }
                 var resolved = [String: Set<IPAddress>]()
-                for domain in profile.domains {
+                for domain in profile.domains where DomainRules.isExact(domain) {
                     let cached = previous[domain] ?? []
                     resolved[domain] = cached.isEmpty ? IPAddress.resolve(domain) : cached
                 }
-                guard resolved.values.contains(where: { !$0.isEmpty }) else {
+                guard profile.domains.contains(where: { !DomainRules.isExact($0) }) ||
+                      resolved.values.contains(where: { !$0.isEmpty }) else {
                     throw GuardError("DNS не вернул адреса ни для одного домена. Активный профиль сохранён.")
                 }
                 let updated = SavedPolicy(profile: profile, addresses: resolved)
@@ -203,6 +215,20 @@ final class FilterEngine {
                     self.lastDNSRefresh = 0
                     self.routeIssue = nil
                 }
+                self.encodeStatus(reply)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func clearHistory(through timestamp: Double, reply: @escaping (Data?, String?) -> Void) {
+        probeQueue.async {
+            do {
+                guard timestamp.isFinite else { throw GuardError("Некорректная дата очистки журнала.") }
+                let retained = self.lock.withLock { self.history.filter { $0.time.timeIntervalSince1970 > timestamp } }
+                try self.persistHistory(retained)
+                self.lock.withLock { self.history = retained }
                 self.encodeStatus(reply)
             } catch {
                 reply(nil, error.localizedDescription)
@@ -237,12 +263,15 @@ final class FilterEngine {
             let now = ProcessInfo.processInfo.systemUptime
             return FilterStatus(
                 running: running, profile: policy?.profile, addressCount: destinations.count,
-                unresolved: policy?.profile.domains.filter { policy?.addresses[$0]?.isEmpty ?? true } ?? [],
+                unresolved: policy?.profile.domains.filter {
+                    DomainRules.isExact($0) && (policy?.addresses[$0]?.isEmpty ?? true)
+                } ?? [],
                 checks: checks.map { route, check in
                     ExitStatus(path: route.label, country: check.info?.country, ip: check.info?.ip,
                                message: check.expires > 0 && check.expires <= now ? "Проверка устарела" : check.message)
                 }.sorted { $0.path < $1.path },
-                lastCheck: lastCheck, protocolVersion: FilterStatus.currentProtocol, routeIssue: routeIssue
+                lastCheck: history.last, protocolVersion: FilterStatus.currentProtocol, routeIssue: routeIssue,
+                history: history
             )
         }
         do { reply(try JSONEncoder().encode(status), nil) }
@@ -255,10 +284,17 @@ final class FilterEngine {
         try JSONEncoder().encode(policy).write(to: policyURL, options: .atomic)
     }
 
+    private func persistHistory(_ records: [IPInfoCheck]) throws {
+        try FileManager.default.createDirectory(at: historyURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        try JSONEncoder().encode(records).write(to: historyURL, options: .atomic)
+        try? FileManager.default.removeItem(at: lastCheckURL)
+    }
+
     @discardableResult
     private func scheduleProbe(_ route: Route, check: inout Check, now: TimeInterval) -> Bool {
         if check.token != nil { return true }
-        guard now >= check.nextAttempt, now + 15 >= check.expires else { return false }
+        guard now >= check.nextAttempt, now + Check.refreshAhead >= check.expires else { return false }
         let next = max(networkSettlesAt, probeBudget.nextAllowed(at: now))
         if now < next {
             if check.expires <= now { check.message = "Ожидание лимита запросов IPinfo" }
@@ -275,7 +311,7 @@ final class FilterEngine {
             probe.start { [weak self] result in
                 guard let self else { return }
                 self.probes.removeValue(forKey: token)
-                let record: IPInfoCheck? = self.lock.withLock {
+                let history: [IPInfoCheck]? = self.lock.withLock {
                     guard var current = self.checks[route], current.token == token,
                           let profile = self.policy?.profile else { return nil }
                     let now = ProcessInfo.processInfo.systemUptime
@@ -283,25 +319,24 @@ final class FilterEngine {
                     switch result {
                     case .success(let info):
                         current.info = info
-                        current.expires = now + 150
-                        current.message = info.country == profile.country ? "Разрешено" : "Страна не совпадает"
+                        current.expires = now + Check.validFor
+                        current.message = profile.countries.contains(info.country) ? "Разрешено" : "Страна не совпадает"
                     case .failure(let error):
                         current.info = nil
                         current.expires = 0
-                        current.nextAttempt = now + 30
+                        current.nextAttempt = now + 60
                         current.message = error.localizedDescription
                         if (error as? IPInfoHTTPError)?.status == 429 { self.probeBudget.rateLimited(at: now) }
                     }
                     self.checks[route] = current
                     let record = IPInfoCheck(time: Date(), path: route.label, profile: profile.name,
-                                             expectedCountry: profile.country, country: current.info?.country,
+                                             expectedCountries: profile.countries, country: current.info?.country,
                                              ip: current.info?.ip, message: current.message)
-                    self.lastCheck = record
-                    return record
+                    self.history.append(record)
+                    if self.history.count > IPInfoCheck.historyLimit { self.history.removeFirst() }
+                    return self.history
                 }
-                if let record, let data = try? JSONEncoder().encode(record) {
-                    try? data.write(to: self.lastCheckURL, options: .atomic)
-                }
+                if let history { try? self.persistHistory(history) }
             }
         }
         return true
@@ -315,8 +350,9 @@ final class FilterEngine {
             Unmanaged<FilterEngine>.fromOpaque(info).takeUnretainedValue().pathChanged()
         }, &context) else { return }
         let patterns = [
-            "State:/Network/Global/(IPv4|IPv6)",
-            "State:/Network/Service/[^/]+/(IPv4|IPv6|PPP|IPSec|VPN)",
+            "State:/Network/Global/(IPv4|IPv6|DNS|Proxies)",
+            "State:/Network/Service/[^/]+/(IPv4|IPv6|DNS|Proxies|PPP|IPSec|VPN)",
+            "Setup:/Network/Service/[^/]+/(IPv4|IPv6|DNS|Proxies|PPP|IPSec|VPN)",
             "State:/Network/Interface/[^/]+/(IPv4|IPv6|Link)"
         ]
         guard SCDynamicStoreSetNotificationKeys(store, nil, patterns as CFArray),
@@ -349,7 +385,7 @@ final class FilterEngine {
                 guard var check = checks[route] else { continue }
                 if now - check.lastSeen > 180, check.token == nil {
                     checks.removeValue(forKey: route)
-                } else if now - check.lastSeen < 150 {
+                } else if now - check.lastSeen <= Check.recentTraffic {
                     scheduleProbe(route, check: &check, now: now)
                     checks[route] = check
                 }
@@ -362,7 +398,7 @@ final class FilterEngine {
         dnsQueue.async {
             guard let old = self.lock.withLock({ self.policy }), old.profile == profile else { return }
             var updated = old
-            for domain in profile.domains {
+            for domain in profile.domains where DomainRules.isExact(domain) {
                 let fresh = IPAddress.resolve(domain)
                 // Retain previously seen addresses for cached DNS answers and open connections.
                 let combined = (old.addresses[domain] ?? []).union(fresh)

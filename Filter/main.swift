@@ -32,6 +32,10 @@ final class ControlServer: NSObject, NSXPCListenerDelegate, FilterControl {
     func clearProfile(reply: @escaping (Data?, String?) -> Void) {
         FilterEngine.shared.clearProfile(reply: reply)
     }
+
+    func clearHistory(through timestamp: Double, reply: @escaping (Data?, String?) -> Void) {
+        FilterEngine.shared.clearHistory(through: timestamp, reply: reply)
+    }
 }
 
 let controlServer: ControlServer?

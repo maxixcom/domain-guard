@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		074013700009681800000001 /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074013700009681800000002 /* Catalog.swift */; };
+		074013700009681800000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 074013700009681800000004 /* Assets.xcassets */; };
 		24271D32E4BC776AD20A03AD /* FilterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F863A4860A945D0053DEE5F /* FilterEngine.swift */; };
 		465952BAEF23E9A8E356A3FC /* FlowFilterProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 626E6B0971ED3194CE42B55E /* FlowFilterProvider.swift */; };
 		51A9C3019F158C52EFD92E1B /* FilterClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B39DD741CEE620EA95BEBB4 /* FilterClient.swift */; };
@@ -45,6 +47,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		074013700009681800000002 /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
+		074013700009681800000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		01FF9F4276F2EA3A831B179C /* ProfilesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfilesModel.swift; sourceTree = "<group>"; };
 		137879160ED6A1A235210FB9 /* DomainGuardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainGuardApp.swift; sourceTree = "<group>"; };
 		1B39DD741CEE620EA95BEBB4 /* FilterClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterClient.swift; sourceTree = "<group>"; };
@@ -81,6 +85,8 @@
 		28E74CA4758CC7D25BA6FA32 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				074013700009681800000004 /* Assets.xcassets */,
+				074013700009681800000002 /* Catalog.swift */,
 				137879160ED6A1A235210FB9 /* DomainGuardApp.swift */,
 				1B39DD741CEE620EA95BEBB4 /* FilterClient.swift */,
 				01FF9F4276F2EA3A831B179C /* ProfilesModel.swift */,
@@ -116,6 +122,7 @@
 			buildConfigurationList = 7225FBA190D5AB921CA159FE /* Build configuration list for PBXNativeTarget "DomainGuard" */;
 			buildPhases = (
 				2FED86C6341D74CCD1DE9A90 /* Sources */,
+				074013700009681800000005 /* Resources */,
 				B2ECA7E4E14893D2A243A4B4 /* Embed System Extensions */,
 			);
 			buildRules = (
@@ -184,11 +191,23 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		074013700009681800000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				074013700009681800000003 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		2FED86C6341D74CCD1DE9A90 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				074013700009681800000001 /* Catalog.swift in Sources */,
 				B7BCE9F97E2C00C9CC4DEC7E /* DomainGuardApp.swift in Sources */,
 				51A9C3019F158C52EFD92E1B /* FilterClient.swift in Sources */,
 				60847DA8EB659C3D183328EC /* Profile.swift in Sources */,
@@ -228,6 +247,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				DEVELOPMENT_TEAM = 8QX9U53827;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -290,7 +310,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DOMAIN_GUARD_FILTER_ENTITLEMENT = "content-filter-provider";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -323,6 +343,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				DEVELOPMENT_TEAM = 8QX9U53827;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -385,7 +406,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DOMAIN_GUARD_FILTER_ENTITLEMENT = "content-filter-provider";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

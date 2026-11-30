@@ -5,14 +5,14 @@ import SystemExtensions
 
 @MainActor
 final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestDelegate {
-    @Published private(set) var profiles: [Profile]
-    @Published var selectedID: UUID?
-    @Published var name = ""
-    @Published var country = ""
-    @Published var domains = ""
+    @Published private(set) var catalog: Catalog
     @Published private(set) var status: FilterStatus?
-    @Published private(set) var lastFilterCheck: IPInfoCheck?
-    @Published private(set) var lastManualCheck: IPInfoCheck?
+    @Published private(set) var filterHistory: [IPInfoCheck]
+    @Published private(set) var manualHistory: [IPInfoCheck]
+    @Published private(set) var historyClearPending: Date?
+    var lastFilterCheck: IPInfoCheck? { filterHistory.last }
+    var lastManualCheck: IPInfoCheck? { manualHistory.last }
+
     @Published private(set) var checkingExit = false
     @Published private(set) var enabled = false
     @Published private(set) var busy = false
@@ -23,50 +23,140 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
     private var activationRequest: OSSystemExtensionRequest?
     private var propertiesRequest: OSSystemExtensionRequest?
     private var activationMonitor: Task<Void, Never>?
-    private let profilesKey = "DomainGuard.profiles"
-    private let filterCheckKey = "DomainGuard.lastFilterCheck"
-    private let manualCheckKey = "DomainGuard.lastManualCheck"
+    private var operationRevision = UUID()
+    private static let catalogKey = "DomainGuard.catalog"
+    private static let filterHistoryKey = "DomainGuard.filterHistory"
+    private static let manualHistoryKey = "DomainGuard.manualHistory"
+    private static let historyPendingKey = "DomainGuard.historyClearPending"
 
     override init() {
-        if let data = UserDefaults.standard.data(forKey: profilesKey),
-           let stored = try? JSONDecoder().decode([Profile].self, from: data), !stored.isEmpty {
-            profiles = stored
+        if let stored: Catalog = Self.load(Self.catalogKey) {
+            catalog = stored
         } else {
-            profiles = Profile.starters
+            let starters = ["KZ", "DE"].map {
+                Profile(name: "anthropic-" + $0.lowercased(), countries: [$0], domains: Profile.starterDomains)
+            }
+            let previous: [Profile] = Self.load("DomainGuard.profiles") ?? starters
+            let migrated = Catalog.migrate(previous)
+            catalog = migrated
+            Self.store(migrated, key: Self.catalogKey)
         }
+        let pending: Date? = Self.load(Self.historyPendingKey)
+        historyClearPending = pending
+        filterHistory = Self.loadHistory(Self.filterHistoryKey, legacyKey: "DomainGuard.lastFilterCheck")
+            .filter { check in pending.map { check.time > $0 } ?? true }
+        manualHistory = Self.loadHistory(Self.manualHistoryKey, legacyKey: "DomainGuard.lastManualCheck")
         super.init()
-        lastFilterCheck = savedCheck(filterCheckKey)
-        lastManualCheck = savedCheck(manualCheckKey)
-        selectedID = profiles.first?.id
-        select()
+        Task { [weak self] in
+            while self != nil {
+                await self?.refresh()
+                do { try await Task.sleep(for: .seconds(2)) }
+                catch { return }
+            }
+        }
     }
 
-    func select() {
-        guard let profile = profiles.first(where: { $0.id == selectedID }) else { return }
-        name = profile.name
-        country = profile.country
-        domains = profile.domains.joined(separator: "\n")
+    private static func loadHistory(_ key: String, legacyKey: String) -> [IPInfoCheck] {
+        if let records: [IPInfoCheck] = load(key) { return records }
+        if let legacy: IPInfoCheck = load(legacyKey) { return [legacy] }
+        return []
     }
 
-    func create() {
-        let profile = Profile(name: "Новый профиль", country: "KZ", domains: Profile.starterDomains)
-        profiles.append(profile)
-        selectedID = profile.id
-        select()
+    private static func load<Value: Decodable>(_ key: String) -> Value? {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(Value.self, from: data)
     }
 
-    func save() {
+    private static func store<Value: Encodable>(_ value: Value, key: String) {
+        if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: key) }
+    }
+
+    func saveApplication(_ draft: Application) -> Application? {
         do {
-            _ = try saveDraft()
-            message = "Профиль сохранён."
+            let application = try draft.validated()
+            if let index = catalog.applications.firstIndex(where: { $0.id == application.id }) {
+                catalog.applications[index] = application
+            } else {
+                catalog.applications.append(application)
+            }
+            Self.store(catalog, key: Self.catalogKey)
+            message = "Приложение сохранено."
+            return application
         } catch {
             message = error.localizedDescription
+            return nil
         }
     }
 
-    func apply() async {
+    func saveProfile(_ draft: ProfileEntry) -> ProfileEntry? {
+        do {
+            let snapshot = try catalog.snapshot(for: draft)
+            var profile = draft
+            profile.name = snapshot.name
+            profile.countries = snapshot.countries
+            if let index = catalog.profiles.firstIndex(where: { $0.id == profile.id }) {
+                catalog.profiles[index] = profile
+            } else {
+                catalog.profiles.append(profile)
+            }
+            Self.store(catalog, key: Self.catalogKey)
+            message = "Профиль сохранён."
+            return profile
+        } catch {
+            message = error.localizedDescription
+            return nil
+        }
+    }
+
+    func duplicate(_ profile: ProfileEntry) -> ProfileEntry? {
+        var copy = profile
+        copy.id = UUID()
+        let suffix = " (копия)"
+        copy.name = String(copy.name.prefix(80 - suffix.count)) + suffix
+        return saveProfile(copy)
+    }
+
+    func deleteProfile(_ id: UUID) async -> Bool {
         await perform {
-            let profile = try self.saveDraft()
+            try await self.removeActiveProfile(matching: id)
+            self.catalog.profiles.removeAll { $0.id == id }
+            Self.store(self.catalog, key: Self.catalogKey)
+            self.message = "Профиль удалён."
+        }
+    }
+
+    func deleteApplication(_ id: UUID) async -> Bool {
+        await perform {
+            guard let application = self.catalog.applications.first(where: { $0.id == id }) else { return }
+            if let active = try await self.readFilterStatus()?.profile,
+               self.catalog.uses(application, in: active) {
+                throw GuardError("Приложение используется в активном профиле «\(active.name)». Отключите профиль или примените его без этого приложения.")
+            }
+            self.catalog.removeApplication(id)
+            Self.store(self.catalog, key: Self.catalogKey)
+            self.message = "Приложение удалено."
+        }
+    }
+
+    func addCountry(_ input: String) -> String? {
+        guard let code = CountryCode.normalized(input) else {
+            message = "Введите двухбуквенный код страны."
+            return nil
+        }
+        if !catalog.countries.contains(code) {
+            catalog.customCountries.append(code)
+            Self.store(catalog, key: Self.catalogKey)
+        }
+        message = "Код \(code) доступен для выбора в профилях."
+        return code
+    }
+
+    func apply(_ id: UUID) async {
+        await perform {
+            guard let entry = self.catalog.profiles.first(where: { $0.id == id }) else {
+                throw GuardError("Профиль не найден.")
+            }
+            let profile = try self.catalog.snapshot(for: entry)
             try await self.manager.loadFromPreferences()
             guard self.manager.providerConfiguration == nil || self.ownsConfiguration else {
                 throw GuardError("Обнаружена другая конфигурация фильтра. Она сохранена.")
@@ -104,16 +194,35 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
 
     func clearProfile() async {
         await perform {
-            try await self.manager.loadFromPreferences()
-            guard self.ownsConfiguration, self.manager.isEnabled else {
-                self.enabled = false
-                self.updateStatus(nil)
-                return
-            }
-            try await self.waitForCurrentExtension(activateIfNeeded: true)
-            self.updateStatus(try await FilterClient.request(.clearProfile))
+            try await self.removeActiveProfile()
             self.message = "Все профили отключены."
         }
+    }
+
+    func prepareToQuit() async -> Bool {
+        await perform {
+            self.message = "Отключение активного профиля…"
+            try await self.removeActiveProfile()
+        }
+    }
+
+    private func removeActiveProfile(matching id: UUID? = nil) async throws {
+        guard let active = try await readFilterStatus()?.profile, id == nil || active.id == id else { return }
+        let updated = try await FilterClient.request(.clearProfile)
+        updateStatus(updated)
+        guard updated.profile == nil else { throw GuardError("Фильтр не подтвердил отключение профиля.") }
+    }
+
+    private func readFilterStatus() async throws -> FilterStatus? {
+        try await manager.loadFromPreferences()
+        enabled = ownsConfiguration && manager.isEnabled
+        guard enabled else {
+            updateStatus(nil)
+            return nil
+        }
+        let current = try await FilterClient.request()
+        updateStatus(current)
+        return current
     }
 
     func checkExit() async {
@@ -134,14 +243,18 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
                 throw GuardError("IPinfo вернул HTTP \(code).")
             }
             let info = try JSONDecoder().decode(IPInfo.self, from: data)
+            guard let country = CountryCode.normalized(info.country) else {
+                throw GuardError("IPinfo не определил страну.")
+            }
             result = IPInfoCheck(time: Date(), path: "Маршрут приложения", profile: nil,
-                                 expectedCountry: nil, country: info.country, ip: info.ip, message: "Ответ получен")
+                                 country: country, ip: info.ip, message: "Ответ получен")
         } catch {
             result = IPInfoCheck(time: Date(), path: "Маршрут приложения", profile: nil,
                                  expectedCountry: nil, country: nil, ip: nil, message: error.localizedDescription)
         }
-        lastManualCheck = result
-        saveCheck(result, key: manualCheckKey)
+        manualHistory.append(result)
+        manualHistory = Array(manualHistory.suffix(IPInfoCheck.historyLimit))
+        Self.store(manualHistory, key: Self.manualHistoryKey)
     }
 
     func disable() async {
@@ -158,15 +271,24 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
 
     func refresh() async {
         guard !busy else { return }
+        let revision = operationRevision
         do {
             try await manager.loadFromPreferences()
-            guard !busy else { return }
+            guard operationRevision == revision else { return }
             enabled = ownsConfiguration && manager.isEnabled
-            let current = enabled ? try? await FilterClient.request() : nil
-            guard !busy else { return }
+            var current = enabled || (historyClearPending != nil && ownsConfiguration) ? try? await FilterClient.request() : nil
+            guard operationRevision == revision else { return }
+            if let pending = historyClearPending, current?.protocolVersion == FilterStatus.currentProtocol,
+               let cleared = try? await FilterClient.request(.clearHistory(through: pending)),
+               operationRevision == revision, historyClearPending == pending {
+                historyClearPending = nil
+                UserDefaults.standard.removeObject(forKey: Self.historyPendingKey)
+                current = cleared
+            }
+            guard operationRevision == revision else { return }
             updateStatus(current)
         } catch {
-            status = nil
+            if operationRevision == revision { status = nil }
         }
     }
 
@@ -186,23 +308,47 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
         throw GuardError("Обновлённое расширение пока недоступно. Проверьте Сетевые расширения в настройках macOS.")
     }
 
-    private func updateStatus(_ current: FilterStatus?) {
-        status = current
-        if let check = current?.lastCheck,
-           lastFilterCheck.map({ $0.time < check.time }) ?? true {
-            lastFilterCheck = check
-            saveCheck(check, key: filterCheckKey)
+    func clearHistory() async {
+        await perform {
+            let cutoff = Date()
+            let needsFilterClear = self.ownsConfiguration || !self.filterHistory.isEmpty || self.historyClearPending != nil
+            if needsFilterClear {
+                self.historyClearPending = cutoff
+                Self.store(cutoff, key: Self.historyPendingKey)
+            }
+            self.filterHistory.removeAll()
+            self.manualHistory.removeAll()
+            Self.store(self.filterHistory, key: Self.filterHistoryKey)
+            Self.store(self.manualHistory, key: Self.manualHistoryKey)
+            UserDefaults.standard.removeObject(forKey: "DomainGuard.lastFilterCheck")
+            UserDefaults.standard.removeObject(forKey: "DomainGuard.lastManualCheck")
+            if needsFilterClear, let current = try? await FilterClient.request(),
+               current.protocolVersion == FilterStatus.currentProtocol,
+               let cleared = try? await FilterClient.request(.clearHistory(through: cutoff)) {
+                self.historyClearPending = nil
+                UserDefaults.standard.removeObject(forKey: Self.historyPendingKey)
+                self.updateStatus(cleared)
+            }
+            self.message = self.historyClearPending == nil
+                ? "Журнал очищен." : "Журнал в приложении очищен. Записи фильтра будут удалены, когда расширение ответит."
         }
     }
 
-    private func savedCheck(_ key: String) -> IPInfoCheck? {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(IPInfoCheck.self, from: data)
-    }
-
-    private func saveCheck(_ check: IPInfoCheck, key: String) {
-        if let data = try? JSONEncoder().encode(check) {
-            UserDefaults.standard.set(data, forKey: key)
+    private func updateStatus(_ current: FilterStatus?) {
+        status = current
+        let records: [IPInfoCheck]
+        if let history = current?.history {
+            records = history
+        } else if let check = current?.lastCheck, filterHistory.last.map({ $0.time < check.time }) ?? true {
+            records = filterHistory + [check]
+        } else {
+            return
+        }
+        let visible = records.filter { check in historyClearPending.map { check.time > $0 } ?? true }
+        let latest = Array(visible.suffix(IPInfoCheck.historyLimit))
+        if latest != filterHistory {
+            filterHistory = latest
+            Self.store(latest, key: Self.filterHistoryKey)
         }
     }
 
@@ -214,25 +360,20 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
         manager.providerConfiguration?.filterDataProviderBundleIdentifier == ServiceIdentity.provider
     }
 
-    private func saveDraft() throws -> Profile {
-        guard let index = profiles.firstIndex(where: { $0.id == selectedID }) else {
-            throw GuardError("Выберите профиль.")
-        }
-        let profile = try Profile(id: profiles[index].id, name: name, country: country,
-                                  domains: domains.components(separatedBy: .newlines)).validated()
-        profiles[index] = profile
-        UserDefaults.standard.set(try JSONEncoder().encode(profiles), forKey: profilesKey)
-        select()
-        return profile
-    }
-
-    private func perform(_ operation: () async throws -> Void) async {
-        guard !busy else { return }
+    @discardableResult
+    private func perform(_ operation: () async throws -> Void) async -> Bool {
+        guard !busy else { return false }
+        operationRevision = UUID()
         busy = true
         defer { busy = false }
         message = ""
-        do { try await operation() }
-        catch { message = error.localizedDescription }
+        do {
+            try await operation()
+            return true
+        } catch {
+            message = error.localizedDescription
+            return false
+        }
     }
 
     private func activateExtension() async throws {

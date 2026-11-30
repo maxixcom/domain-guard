@@ -25,6 +25,7 @@ enum FilterClient {
         case status
         case apply(Profile)
         case clearProfile
+        case clearHistory(through: Date)
     }
 
     static func request(_ command: Command = .status) async throws -> FilterStatus {
@@ -73,6 +74,9 @@ enum FilterClient {
             case .clearProfile:
                 remote.clearProfile(reply: receive)
                 timeout = 90
+            case .clearHistory(let date):
+                remote.clearHistory(through: date.timeIntervalSince1970, reply: receive)
+                timeout = 5
             case .status:
                 remote.status(reply: receive)
                 timeout = 3
