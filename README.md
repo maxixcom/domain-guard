@@ -10,11 +10,17 @@
 
 Соберите схему `DomainGuard`, поместите подписанное приложение в `/Applications` и откройте его. Выберите профиль и нажмите **Применить профиль**. При первом запуске macOS может запросить одобрение системного расширения и сетевого фильтра.
 
-Сборка для проверки кода без подписи и активации выполняется из каталога проекта:
+Сборку можно запускать из каталога проекта через Makefile. Нужны установленные Xcode и его инструменты командной строки. Открывать Xcode для каждой сборки не требуется.
 
 ```sh
-xcodebuild -project DomainGuard.xcodeproj -scheme DomainGuard -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
+make help
+make build
+make check
 ```
+
+`make build` собирает подписанное приложение в `build/Build/Products/Debug/DomainGuard.app`. `make check` проверяет сборку без подписи и сохраняет её отдельно в `build/Unsigned`.
+
+`make clean` очищает продукты сборки Xcode и сохраняет готовые DMG. `make clean-all` удаляет весь каталог `build` вместе с образами.
 
 Готовый проект входит в каталог. Если потребуется пересоздать его из `project.yml`, выполните `xcodegen generate`.
 
@@ -25,30 +31,21 @@ xcodebuild -project DomainGuard.xcodeproj -scheme DomainGuard -destination 'gene
 Для локальной проверки соберите проект с привычной подписью Apple Development. Из каталога проекта выполните:
 
 ```sh
-xcodebuild -project DomainGuard.xcodeproj -scheme DomainGuard -configuration Debug \
-  -destination 'platform=macOS' -derivedDataPath "$PWD/build" build
-./distribution/package-dmg.sh --local "$PWD/build/Build/Products/Debug/DomainGuard.app"
+make dmg
 ```
 
-Локальный образ с суффиксом `-local.dmg` предназначен для проверки на Mac, который допускает запуск этой developer-сборки. Готовые образы появляются в `build/distribution`.
+Локальный образ с суффиксом `-local.dmg` предназначен для проверки на Mac, который допускает запуск этой developer-сборки. Готовые образы появляются в `build/distribution`. Повторный запуск `make dmg` заменяет локальный образ той же версии после успешной упаковки. Для упаковки уже собранного приложения можно отдельно вызвать `./distribution/package-dmg.sh --local "/path/to/DomainGuard.app"`.
 
 Для распространения понадобятся сертификат **Developer ID Application** с закрытым ключом, отдельный **Developer ID provisioning profile** для каждого из двух идентификаторов и профиль учётных данных `notarytool` в Связке ключей. У обоих идентификаторов должна быть включена возможность Network Extension для Developer ID, а у приложения также System Extension. Профили должны разрешать entitlements, указанные в `App.entitlements` и `Filter.entitlements`. Подробности описаны в [документации Apple по Network Extension](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.networking.networkextension) и [документации по нотарификации](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
 Установите оба provisioning profile в Xcode. Подставьте значения `APP_PROFILE`, `FILTER_PROFILE`, `TEAM_ID`, `DEVELOPER_ID_APPLICATION` и `NOTARY_PROFILE` из вашей команды и Связки ключей. `APP_PROFILE` и `FILTER_PROFILE` — имена установленных профилей. `DEVELOPER_ID_APPLICATION` — полное имя сертификата, показанное в `security find-identity -v -p codesigning`.
 
 ```sh
-xcodebuild -project DomainGuard.xcodeproj -scheme DomainGuard -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath "$PWD/build/Release" \
-  ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$DEVELOPER_ID_APPLICATION" \
-  DEVELOPMENT_TEAM="$TEAM_ID" ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp \
-  DOMAIN_GUARD_FILTER_ENTITLEMENT=content-filter-provider-systemextension \
-  DOMAIN_GUARD_APP_PROFILE="$APP_PROFILE" DOMAIN_GUARD_FILTER_PROFILE="$FILTER_PROFILE" build
-./distribution/package-dmg.sh --release "$PWD/build/Release/Build/Products/Release/DomainGuard.app" \
-  "$DEVELOPER_ID_APPLICATION" "$NOTARY_PROFILE"
+make release-dmg TEAM_ID="$TEAM_ID" DEVELOPER_ID_APPLICATION="$DEVELOPER_ID_APPLICATION" \
+  APP_PROFILE="$APP_PROFILE" FILTER_PROFILE="$FILTER_PROFILE" NOTARY_PROFILE="$NOTARY_PROFILE"
 ```
 
-Скрипт проверяет подписи приложения и расширения, формирует и подписывает DMG, отправляет его в Apple и прикрепляет билет нотарификации. Перед распространением проверьте установку и удаление на отдельном Mac.
+`make release-build` выполняет только сборку с Developer ID и использует те же параметры, кроме `NOTARY_PROFILE`. По умолчанию релиз включает версии для Apple Silicon и Intel. `make release-dmg` дополнительно проверяет подписи приложения и расширения, формирует и подписывает DMG, отправляет его в Apple и прикрепляет билет нотарификации. Перед распространением проверьте установку и удаление на отдельном Mac.
 
 ### Удаление
 

@@ -59,7 +59,10 @@ else
     filename="DomainGuard-$version-local.dmg"
 fi
 destination="$output/$filename"
-[[ ! -e "$destination" ]] || fail "Already exists: $destination"
+if [[ -e "$destination" || -L "$destination" ]]; then
+    [[ "$mode" == --local && "${DOMAIN_GUARD_REPLACE_LOCAL_DMG:-0}" == 1 && -f "$destination" && ! -L "$destination" ]] ||
+        fail "Already exists: $destination"
+fi
 
 stage="$work/stage"
 mkdir "$stage"
