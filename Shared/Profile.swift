@@ -64,7 +64,7 @@ struct GuardError: LocalizedError {
 }
 
 struct FilterStatus: Codable {
-    static let currentProtocol = 7
+    static let currentProtocol = 8
 
     var running: Bool
     var profile: Profile?

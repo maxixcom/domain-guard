@@ -20,6 +20,9 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
 
     private let manager = NEFilterManager.shared()
     private var activation: CheckedContinuation<Void, Error>?
+    private var activationRequest: OSSystemExtensionRequest?
+    private var propertiesRequest: OSSystemExtensionRequest?
+    private var activationMonitor: Task<Void, Never>?
     private let profilesKey = "DomainGuard.profiles"
     private let filterCheckKey = "DomainGuard.lastFilterCheck"
     private let manualCheckKey = "DomainGuard.lastManualCheck"
@@ -236,32 +239,75 @@ final class ProfilesModel: NSObject, ObservableObject, OSSystemExtensionRequestD
         try await withCheckedThrowingContinuation { continuation in
             activation = continuation
             let request = OSSystemExtensionRequest.activationRequest(forExtensionWithIdentifier: ServiceIdentity.provider, queue: .main)
+            activationRequest = request
             request.delegate = self
             OSSystemExtensionManager.shared.submitRequest(request)
+            activationMonitor = Task { [weak self] in
+                let deadline = ContinuousClock.now + .seconds(120)
+                while ContinuousClock.now < deadline {
+                    do { try await Task.sleep(for: .seconds(2)) }
+                    catch { return }
+                    guard let self, self.activationRequest === request else { return }
+                    guard self.propertiesRequest == nil else { continue }
+                    let query = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: ServiceIdentity.provider, queue: .main)
+                    self.propertiesRequest = query
+                    query.delegate = self
+                    OSSystemExtensionManager.shared.submitRequest(query)
+                }
+                self?.finishActivation(.failure(GuardError(
+                    "macOS не подтвердила активацию вовремя. Проверьте Сетевые расширения и ещё раз нажмите «Применить профиль»."
+                )))
+            }
         }
+    }
+
+    private func finishActivation(_ result: Result<Void, Error>) {
+        let pending = activation
+        activation = nil
+        activationRequest = nil
+        propertiesRequest = nil
+        activationMonitor?.cancel()
+        activationMonitor = nil
+        pending?.resume(with: result)
     }
 
     nonisolated func requestNeedsUserApproval(_ request: OSSystemExtensionRequest) {
         Task { @MainActor in
+            guard self.activationRequest === request else { return }
             self.message = "Подтвердите системное расширение DomainGuard в настройках macOS."
+        }
+    }
+
+    nonisolated func request(_ request: OSSystemExtensionRequest, foundProperties properties: [OSSystemExtensionProperties]) {
+        Task { @MainActor in
+            guard self.propertiesRequest === request else { return }
+            self.propertiesRequest = nil
+            guard let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+                  properties.contains(where: {
+                      $0.bundleVersion == build && $0.isEnabled && !$0.isAwaitingUserApproval && !$0.isUninstalling
+                  }) else { return }
+            self.finishActivation(.success(()))
         }
     }
 
     nonisolated func request(_ request: OSSystemExtensionRequest, didFinishWithResult result: OSSystemExtensionRequest.Result) {
         Task { @MainActor in
+            guard self.activationRequest === request else { return }
             if result == .completed {
-                self.activation?.resume()
+                self.finishActivation(.success(()))
             } else {
-                self.activation?.resume(throwing: GuardError("macOS запланировала активацию расширения после перезагрузки."))
+                self.finishActivation(.failure(GuardError("macOS запланировала активацию расширения после перезагрузки.")))
             }
-            self.activation = nil
         }
     }
 
     nonisolated func request(_ request: OSSystemExtensionRequest, didFailWithError error: Error) {
         Task { @MainActor in
-            self.activation?.resume(throwing: error)
-            self.activation = nil
+            if self.propertiesRequest === request {
+                self.propertiesRequest = nil
+            } else if self.activationRequest === request {
+                self.finishActivation(.failure(error))
+            }
         }
     }
 
